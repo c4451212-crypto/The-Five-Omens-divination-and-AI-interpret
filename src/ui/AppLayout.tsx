@@ -30,6 +30,11 @@ export function AppLayout() {
       <main className="mx-auto max-w-5xl px-4 py-6">
         <Outlet />
       </main>
+      {import.meta.env.PROD ? (
+        <footer className="border-t border-ink/5 py-2 text-center text-[10px] text-ink/35">
+          构建 {__APP_BUILD__}
+        </footer>
+      ) : null}
     </div>
   );
 }

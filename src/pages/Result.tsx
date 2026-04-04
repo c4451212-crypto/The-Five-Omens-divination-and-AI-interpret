@@ -61,10 +61,7 @@ function getXiangTitle(x: WuXiang): string {
   }
 }
 
-type AiPanState =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'success'; text: string };
+type AiPanState = { status: 'idle' } | { status: 'success'; text: string };
 
 export default function Result() {
   const { id } = useParams<{ id: string }>();
@@ -165,22 +162,20 @@ export default function Result() {
 
   useEffect(() => {
     if (!pan || !piYu || isLoading) return;
+    const layman = generatePanInterpretationLayman(pan, piYu);
+    setAiPan({ status: 'success', text: layman });
+
     let cancelled = false;
-    setAiPan({ status: 'loading' });
     const focus = extractFocus(pan);
     const summary = buildPanSummary(pan, piYu);
     void aiInterpretation(pan.question, focus, summary)
       .then((text) => {
         if (cancelled) return;
-        if (text === AI_INTERPRETATION_FALLBACK) {
-          setAiPan({ status: 'success', text: generatePanInterpretationLayman(pan, piYu) });
-        } else {
+        if (text !== AI_INTERPRETATION_FALLBACK) {
           setAiPan({ status: 'success', text });
         }
       })
-      .catch(() => {
-        if (!cancelled) setAiPan({ status: 'success', text: generatePanInterpretationLayman(pan, piYu) });
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -343,7 +338,7 @@ export default function Result() {
                       <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
                         <div className="font-serif text-sm font-semibold text-stone-900">【AI详批】</div>
                         <div className="mt-3 text-sm leading-relaxed">
-                          {aiPan.status === 'idle' || aiPan.status === 'loading' ? (
+                          {aiPan.status === 'idle' ? (
                             <p className="text-stone-500">正在分析中…</p>
                           ) : (
                             <div className="whitespace-pre-wrap rounded-xl border border-stone-100 bg-[#f0f7ff] p-3 text-stone-800">

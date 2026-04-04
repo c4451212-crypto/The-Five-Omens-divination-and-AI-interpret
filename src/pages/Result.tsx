@@ -170,14 +170,18 @@ export default function Result() {
     setAiPan({ status: 'loading' });
     const focus = extractFocus(pan);
     const summary = buildPanSummary(pan, piYu);
-    void aiInterpretation(pan.question, focus, summary).then((text) => {
-      if (cancelled) return;
-      if (text === AI_INTERPRETATION_FALLBACK) {
-        setAiPan({ status: 'error' });
-      } else {
-        setAiPan({ status: 'success', text });
-      }
-    });
+    void aiInterpretation(pan.question, focus, summary)
+      .then((text) => {
+        if (cancelled) return;
+        if (text === AI_INTERPRETATION_FALLBACK) {
+          setAiPan({ status: 'error' });
+        } else {
+          setAiPan({ status: 'success', text });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAiPan({ status: 'error' });
+      });
     return () => {
       cancelled = true;
     };

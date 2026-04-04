@@ -1,7 +1,16 @@
 import { useCallback, useState } from 'react';
 
 const DEEPSEEK_CHAT_URL = 'https://api.deepseek.com/v1/chat/completions';
+/** 生产环境默认走同源代理（Vercel `api/deepseek`），避免浏览器直连 CORS 与漏配 VITE_ 构建变量 */
+const PROXY_PATH = '/api/deepseek';
 const MODEL = 'deepseek-chat';
+/** AI 详批正文最大字数（含标点） */
+export const AI_INTERPRETATION_MAX_CHARS = 500;
+
+function useServerProxy(): boolean {
+  if (import.meta.env.VITE_DISABLE_DEEPSEEK_PROXY === 'true') return false;
+  return import.meta.env.PROD === true;
+}
 
 /** 未配置 key / 网络失败 / 解析失败时的兜底文案 */
 export const AI_INTERPRETATION_FALLBACK =
@@ -13,6 +22,14 @@ export interface AIInterpretationInput {
   focus: string[];
   /** 压缩后的盘面摘要（如 buildPanSummary） */
   summary: string;
+}
+
+/** 去掉模型偶发的 Markdown 加粗标记，避免页面上出现 ** 字符 */
+export function stripAiMarkdownDecorators(raw: string): string {
+  let s = raw.trim();
+  s = s.replace(/\*\*([^*]+)\*\*/g, '$1');
+  s = s.replace(/\*\*/g, '');
+  return s.trim();
 }
 
 function getApiKey(): string | undefined {
@@ -56,7 +73,8 @@ function buildUserPrompt(input: AIInterpretationInput): string {
     '- 不要使用术语（如进鬼、六亲等）',
     '- 不要下绝对结论',
     '- 允许适度模糊，但要有方向',
-    '- 控制在200-300字'
+    '- 全文控制在约500字以内',
+    '- 不要使用 Markdown（不要用 ** 星号加粗、不要用 # 标题符号）'
   ].join('\n');
 }
 
@@ -86,8 +104,9 @@ export async function fetchDeepSeekInterpretation(
   options?: { onLoading?: (loading: boolean) => void; signal?: AbortSignal }
 ): Promise<string> {
   const onLoading = options?.onLoading;
+  const proxy = useServerProxy();
   const key = getApiKey();
-  if (!key) {
+  if (!proxy && !key) {
     return AI_INTERPRETATION_FALLBACK;
   }
 
@@ -95,12 +114,15 @@ export async function fetchDeepSeekInterpretation(
     onLoading?.(true);
     const userContent = buildUserPrompt(input);
 
-    const res = await fetch(DEEPSEEK_CHAT_URL, {
+    const url = proxy ? PROXY_PATH : DEEPSEEK_CHAT_URL;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (!proxy && key) {
+      headers.Authorization = `Bearer ${key}`;
+    }
+
+    const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`
-      },
+      headers,
       signal: options?.signal,
       body: JSON.stringify({
         model: MODEL,
@@ -108,7 +130,7 @@ export async function fetchDeepSeekInterpretation(
           {
             role: 'system',
             content:
-              '你是熟悉五兆卜法的占卜师与解读者。只根据用户给出的问题、重点与摘要作答，用普通人能听懂的白话，不引入八字、六爻、星座等其他体系；不臆造未提供的信息。'
+              '你是熟悉五兆卜法的占卜师与解读者。只根据用户给出的问题、重点与摘要作答，用普通人能听懂的白话，不引入八字、六爻、星座等其他体系；不臆造未提供的信息。输出纯中文白话，不要使用 Markdown 或 ** 加粗等符号。'
           },
           { role: 'user', content: userContent }
         ],
@@ -117,18 +139,24 @@ export async function fetchDeepSeekInterpretation(
       })
     });
 
-    const json = (await res.json()) as DeepSeekChatResponse;
+    let json: DeepSeekChatResponse;
+    try {
+      json = (await res.json()) as DeepSeekChatResponse;
+    } catch {
+      console.error('[DeepSeek] response is not JSON (check /api/deepseek on Vercel)', res.status);
+      return AI_INTERPRETATION_FALLBACK;
+    }
     if (!res.ok) {
       console.error('[DeepSeek]', res.status, json?.error?.message ?? json);
       return AI_INTERPRETATION_FALLBACK;
     }
 
-    const text = json.choices?.[0]?.message?.content?.trim();
-    if (!text) {
+    const raw = json.choices?.[0]?.message?.content?.trim();
+    if (!raw) {
       return AI_INTERPRETATION_FALLBACK;
     }
-    // 与 prompt「200-300字」对齐，避免过长
-    return text.length > 300 ? text.slice(0, 300) : text;
+    const text = stripAiMarkdownDecorators(raw);
+    return text.length > AI_INTERPRETATION_MAX_CHARS ? text.slice(0, AI_INTERPRETATION_MAX_CHARS) : text;
   } catch (e) {
     console.error('[DeepSeek] fetch failed', e);
     return AI_INTERPRETATION_FALLBACK;
@@ -146,8 +174,12 @@ export function useDeepSeekInterpretation() {
     const text = await fetchDeepSeekInterpretation(input, {
       onLoading: setLoading
     });
-    if (text === AI_INTERPRETATION_FALLBACK && !getApiKey()) {
-      setError('未配置 VITE_DEEPSEEK_API_KEY');
+    if (text === AI_INTERPRETATION_FALLBACK) {
+      if (!useServerProxy() && !getApiKey()) {
+        setError('未配置 VITE_DEEPSEEK_API_KEY');
+      } else if (useServerProxy()) {
+        setError('请检查 Vercel 环境变量 DEEPSEEK_API_KEY 是否已配置并重新部署');
+      }
     }
     return text;
   }, []);

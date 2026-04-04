@@ -9,7 +9,7 @@ import type { JiXiong, WuXiang, WuZhaoPan as WuZhaoPanType } from '../types/wuzh
 import { AI_INTERPRETATION_FALLBACK, aiInterpretation } from '../api/aiInterpretation';
 import { buildPanSummary } from '../utils/buildPanSummary';
 import { extractFocus } from '../utils/extractFocus';
-import { generateXiangAIInterpretation } from '../utils/aiInterpretation';
+import { generatePanInterpretationLayman, generateXiangAIInterpretation } from '../utils/aiInterpretation';
 import { ensureRecordNumbers, upsertWuZhaoPanInStorage } from '../utils/panMigration';
 
 const HISTORY_KEY = 'wuzhao.history.v1';
@@ -64,8 +64,7 @@ function getXiangTitle(x: WuXiang): string {
 type AiPanState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'success'; text: string }
-  | { status: 'error' };
+  | { status: 'success'; text: string };
 
 export default function Result() {
   const { id } = useParams<{ id: string }>();
@@ -174,13 +173,13 @@ export default function Result() {
       .then((text) => {
         if (cancelled) return;
         if (text === AI_INTERPRETATION_FALLBACK) {
-          setAiPan({ status: 'error' });
+          setAiPan({ status: 'success', text: generatePanInterpretationLayman(pan, piYu) });
         } else {
           setAiPan({ status: 'success', text });
         }
       })
       .catch(() => {
-        if (!cancelled) setAiPan({ status: 'error' });
+        if (!cancelled) setAiPan({ status: 'success', text: generatePanInterpretationLayman(pan, piYu) });
       });
     return () => {
       cancelled = true;
@@ -346,8 +345,6 @@ export default function Result() {
                         <div className="mt-3 text-sm leading-relaxed">
                           {aiPan.status === 'idle' || aiPan.status === 'loading' ? (
                             <p className="text-stone-500">正在分析中…</p>
-                          ) : aiPan.status === 'error' ? (
-                            <p className="text-stone-500">暂时无法生成解读</p>
                           ) : (
                             <div className="whitespace-pre-wrap rounded-xl border border-stone-100 bg-[#f0f7ff] p-3 text-stone-800">
                               {aiPan.text}

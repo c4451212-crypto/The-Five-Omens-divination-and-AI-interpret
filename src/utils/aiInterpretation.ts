@@ -1,4 +1,16 @@
-import type { JiXiong, LiuShen, TianGan, WuXiang, WuXing, WuZhaoPan, XiangData } from '../types/wuzhao';
+import type {
+  JiXiong,
+  LiuQin,
+  LiuShen,
+  PiYu,
+  TianGan,
+  WuXiang,
+  WuXing,
+  WuZhaoPan,
+  XiangData,
+  XiangZhiRelationType
+} from '../types/wuzhao';
+import { extractFocus } from './extractFocus';
 import { getYongShenByDayGan } from './wuxing';
 
 export type QuestionCategory =
@@ -50,33 +62,73 @@ function focusXiangByCategory(cat: QuestionCategory): WuXiang[] {
   }
 }
 
-function jiXiongTone(level: JiXiong): string {
-  if (level === '吉') return '偏吉';
-  if (level === '凶') return '偏凶';
-  return '平';
+function jiXiongTonePlain(level: XiangData['relation'] extends infer R ? (R extends { jiXiong: infer J } ? J : never) : never): string {
+  if (level === '吉') return '语感偏顺、机会面更亮一些';
+  if (level === '凶') return '语感偏紧，需要多防一手';
+  return '平平常常，不宜过度解读';
 }
 
-function relationMeaning(type?: XiangData['relation'] extends infer R ? (R extends { type: infer T } ? T : never) : never): {
-  core: string;
-  hint: string;
-} {
+function liuQinPlain(q: LiuQin | undefined): string {
+  switch (q) {
+    case '父母':
+      return '长辈、文书、根基、外在条件';
+    case '兄弟':
+      return '同辈、伙伴、竞争与分摊';
+    case '子孙':
+      return '子女、创意、解忧与缓和';
+    case '妻财':
+      return '钱财、资源、人缘与收获';
+    case '官鬼':
+      return '压力、规矩、正经事与健康隐患';
+    default:
+      return '生活里的某一类侧面';
+  }
+}
+
+/** 支乡关系 → 纯白话，不出现「进鬼」「在家」等词。 */
+function relationPlain(type?: XiangZhiRelationType): string {
   switch (type) {
     case '扶':
-      return { core: '得助', hint: '外缘相扶，事有助力，推进更顺。' };
+      return '外力相助的成分多一些，推进时较容易得到支持。';
     case '抑':
-      return { core: '消耗', hint: '多劳多耗，宜控投入、缓节奏。' };
+      return '会费神费力一些，宜控制节奏，别一口气押太满。';
     case '在家':
-      return { core: '稳定', hint: '守成有利，贵在不折腾。' };
+      return '局面偏稳，适合先守住基本盘，不宜瞎折腾。';
     case '相刑':
-      return { core: '争斗', hint: '口舌内耗起，宜先定规则再谈推进。' };
+      return '容易有口角或内耗，先把规则说清楚再往下走。';
     case '自刑':
-      return { core: '自误', hint: '多因自己选择而受限，宜回头修正路径。' };
+      return '不少卡点来自自己的选择或习惯，适合停下来复盘调整。';
     case '化官':
-      return { core: '转机', hint: '以克制解危，凶中见转，越压越能成。' };
+      return '压力里往往能逼出新路，抗压有时反而是转机。';
     case '进鬼':
-      return { core: '受克', hint: '下克上，易见破耗与阻碍，宜先避险。' };
+      return '容易有损耗或碰壁感，宜先避险、少加码。';
     default:
-      return { core: '未明', hint: '信息不足，先以盘面为准。' };
+      return '这一格信息较淡，以上方「原批」为主。';
+  }
+}
+
+function focusHintForQuestion(cat: QuestionCategory, isFocus: boolean): string {
+  if (!isFocus) return '这一格作辅线参考即可。';
+  switch (cat) {
+    case 'children':
+      return '和你问的子女、生育相关的事，这一格更贴题。';
+    case 'business':
+      return '和你问的钱财、项目、合作相关的事，这一格更贴题。';
+    case 'career':
+      return '和你问的工作、仕途、考试相关的事，这一格更贴题。';
+    case 'marriage':
+      return '和你问的感情、婚姻相关的事，这一格更贴题。';
+    case 'health':
+      return '和你问的健康、身体相关的事，这一格更贴题。';
+    case 'travel':
+      return '和你问的出行、安全相关的事，这一格更贴题。';
+    case 'lost':
+      return '和你问的失物、财物去向相关的事，这一格更贴题。';
+    case 'lawsuit':
+      return '和你问的纠纷、官司相关的事，这一格更贴题。';
+    case 'general':
+    default:
+      return '结合你问的事，这一格可以多对照。';
   }
 }
 
@@ -105,22 +157,23 @@ function wangShuaiByMonthZhi(wuxing: WuXing, monthZhi?: string): WangShuai | '�
   return '—';
 }
 
-function liuShenMeaning(shen?: LiuShen): string {
+/** 不说神名，只描述气质，方便外行理解 */
+function liuShenVibe(shen?: LiuShen): string {
   switch (shen) {
     case '青龙':
-      return '主喜庆、财喜、正缘与顺遂。';
+      return '偏喜庆、顺遂、好事将近之感';
     case '朱雀':
-      return '主口舌、文书、信息往来与是非。';
+      return '口舌、文书、信息往来会多一些';
     case '勾陈':
-      return '主田土、旧事、迟滞与守成。';
+      return '旧事、拖延、进展偏慢，宜守成';
     case '腾蛇':
-      return '主虚惊、缠绕、多变与疑虑。';
+      return '心里不踏实、变数多，宜放慢确认';
     case '白虎':
-      return '主病灾、凶险、冲突与伤损。';
+      return '冲突、健康与伤损类风险需多防';
     case '玄武':
-      return '主暗昧、谋略、隐情与防盗。';
+      return '暗处的事、隐情或防盗，别轻信表面';
     default:
-      return '—';
+      return '';
   }
 }
 
@@ -144,79 +197,75 @@ export function generateXiangAIInterpretation(args: {
 
   const monthZhi = pan.siZhi?.monthZhi;
   const wsXiang = wangShuaiByMonthZhi(xiang, monthZhi);
-  const wsZhao = wangShuaiByMonthZhi(pan.zhao, monthZhi);
   const yong = getYongShenByDayGan(pan.siZhi?.dayGan as TianGan | undefined);
 
   const relType = xiangData?.relation?.type;
-  const rel = relationMeaning(relType as any);
 
-  const liuQin = xiangData?.liuQin ?? '—';
+  const liuQin = xiangData?.liuQin;
   const fu = xiangData?.fuShen;
   const xing = xiangData?.xingShen;
 
-  const head = `本乡为${xiang}乡，六亲落${liuQin}。${isFocus ? '此为本问重点之乡，需着重取象。' : '此乡为辅看，用以佐证主线。'}`;
-  const relLine = relType
-    ? `支乡关系为「${relType}」（${rel.core}）：${rel.hint}`
-    : '支乡关系未取到，先以盘面为准。';
-  const shenLine =
-    fu || xing
-      ? `六神方面：${fu ? `伏${fu}（${liuShenMeaning(fu)}）` : ''}${fu && xing ? '；' : ''}${
-          xing ? `行${xing}（${liuShenMeaning(xing)}）` : ''
-        }`
-      : '六神信息暂缺。';
+  const posLabel =
+    xiang === '木'
+      ? '东位这一格'
+      : xiang === '火'
+        ? '南位这一格'
+        : xiang === '土'
+          ? '中位这一格'
+          : xiang === '金'
+            ? '西位这一格'
+            : '北位这一格';
+
+  const head = `${posLabel}，在生活面上更多对应「${liuQinPlain(liuQin)}」。${focusHintForQuestion(cat, isFocus)}`;
+
+  const quote =
+    originalPi && originalPi.trim().length && originalPi !== '空'
+      ? `古诀原批写的是：「${originalPi.trim()}」——可以结合字面意思慢慢体会，不必硬套。`
+      : null;
+
+  const relLine = relationPlain(relType);
+
+  const shenParts: string[] = [];
+  const vf = fu ? liuShenVibe(fu) : '';
+  const vx = xing ? liuShenVibe(xing) : '';
+  if (vf) shenParts.push(`隐性氛围偏${vf}`);
+  if (vx) shenParts.push(`外在动向偏${vx}`);
+  const shenLine = shenParts.length ? `氛围上：${shenParts.join('；')}。` : null;
+
   const wsLine =
     monthZhi && wsXiang !== '—'
-      ? `旺衰参考：月支${monthZhi}，本乡五行为「${wsXiang}」，兆为「${wsZhao}」。旺相则事有力，休囚则宜守。`
+      ? `结合当前月份，这一格的气性${wsXiang === '旺' || wsXiang === '相' ? '偏足，适合顺势推一把' : wsXiang === '囚' || wsXiang === '死' ? '偏弱，宜稳不宜冲' : '平平，宜小步验证'}。`
       : monthZhi
-        ? `旺衰参考：月支${monthZhi}，本乡/兆旺衰未能判定。`
-        : '旺衰参考：月支缺失。';
+        ? '结合当前月份，这一格强弱不易一眼说死，宜对照原批。'
+        : null;
 
-  const relateToQuestion = (() => {
-    switch (cat) {
-      case 'children':
-        return '问子女多看火乡（子孙）与金乡（官鬼），以“子孙制鬼/鬼旺克子”取象。';
-      case 'business':
-        return '问项目投资多看土乡（妻财）与木乡（兄弟），以“财来财去/团队合合”取象。';
-      case 'career':
-        return '问工作仕途多看金乡（官鬼）与水乡（父母），以“官得位/文书助力”取象。';
-      case 'marriage':
-        return '问婚姻感情多看土乡（妻财）与金乡（官鬼），以“财官相济/刑克阻隔”取象。';
-      case 'health':
-        return '问健康多看金乡（官鬼）与火乡（子孙），以“鬼主病、子孙主解”取象。';
-      case 'travel':
-        return '问出行安全多看水乡（父母）与金乡（官鬼），以“文书路途/凶险冲克”取象。';
-      case 'lost':
-        return '问失物多看土乡（妻财），以“财物去留”取象。';
-      case 'lawsuit':
-        return '问诉讼纠纷多看金乡（官鬼）与木乡（兄弟），以“官司是非/争斗内耗”取象。';
-      case 'general':
-      default:
-        return '此问为泛类，宜以大势与重点乡的吉凶为主线。';
-    }
-  })();
+  const dayVibe = yong ? liuShenVibe(yong) : '';
+  const dayLine = dayVibe ? `当日整体气质上可做小参考：${dayVibe}。` : null;
+
+  const toneLine = `这一格整体语感：${jiXiongTonePlain(xiangData?.relation?.jiXiong ?? '平')}。`;
 
   const suggestion = joinLines([
-    `用神为${yong}：${liuShenMeaning(yong)}`,
-    relType === '进鬼' ? '建议：先止损避险，少做“加码”动作；以稳为先。' : null,
-    relType === '相刑' ? '建议：先化口舌与规则不明，再谈推进；避免硬碰硬。' : null,
-    relType === '扶' ? '建议：趁势借力，抓住资源窗口，把关键节点推进落地。' : null,
-    relType === '抑' ? '建议：控制投入，分阶段验证，避免“只付出不收获”。' : null,
-    relType === '在家' ? '建议：守成稳步，按部就班更利成事。' : null,
-    relType === '化官' ? '建议：以压力为动力，先啃硬骨头，反能转危为机。' : null,
-    relType === '自刑' ? '建议：复盘既有决策，及时调整路径，避免自缚。' : null
+    relType === '进鬼' ? '建议：先止损避险，少做加码；以稳为先。' : null,
+    relType === '相刑' ? '建议：先化解误会与规则不清，再谈推进。' : null,
+    relType === '扶' ? '建议：有人帮衬时，把关键节点推进落地。' : null,
+    relType === '抑' ? '建议：控制投入，分阶段试，避免只付出不见响。' : null,
+    relType === '在家' ? '建议：按部就班、守成为主。' : null,
+    relType === '化官' ? '建议：压力当动力，啃下硬骨头反而见转机。' : null,
+    relType === '自刑' ? '建议：复盘自己的选择，及时调整，别钻牛角尖。' : null
   ]);
 
-  const quote = originalPi && originalPi.trim().length && originalPi !== '空' ? `（原批要点：${originalPi.trim()}）` : '';
+  return joinLines([head, quote, relLine, shenLine, wsLine, dayLine, toneLine, suggestion]);
+}
 
+/**
+ * 在线 AI 不可用时的整盘白话兜底（与 api 里「白话、少术语」同一取向）。
+ */
+export function generatePanInterpretationLayman(pan: WuZhaoPan, piYu: PiYu): string {
+  const focus = extractFocus(pan);
   return joinLines([
-    head,
-    quote,
-    relLine,
-    shenLine,
-    wsLine,
-    relateToQuestion,
-    `综合判断（本乡）：${relType ? `偏向「${rel.core}」` : '待定'}，以${jiXiongTone(xiangData?.relation?.jiXiong ?? '平')}为主。`,
-    suggestion
+    `整体来看，盘面规则给出的倾向是「${piYu.daShi.level}」：${piYu.daShi.text}`,
+    focus.length ? `可以多琢磨这几点：${focus.join('；')}。` : null,
+    `暂未接通在线解读，以上是据盘面整理的白话提要；细断仍以本页「大势」与各乡「原批」为准。`
   ]);
 }
 

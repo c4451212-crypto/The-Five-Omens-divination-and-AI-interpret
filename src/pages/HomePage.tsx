@@ -293,7 +293,10 @@ export function HomePage() {
 
           <div className="grid gap-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-medium text-stone-700">起卦数</div>
+              <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+                <span className="text-sm font-medium text-stone-700">起卦数</span>
+                <span className="text-xs text-stone-500">（1~99）</span>
+              </div>
               <button
                 type="button"
                 className="rounded-lg bg-[#D4AF37] px-3 py-2 text-sm font-medium text-ink shadow-sm hover:opacity-95"

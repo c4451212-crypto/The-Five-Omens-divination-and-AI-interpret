@@ -1,4 +1,4 @@
-import type { LiuQin, PiYu, WuZhaoPan, XiangZhiRelationType } from '../types/wuzhao';
+import type { LiuQin, PiYu, WuXiang, WuZhaoPan, XiangZhiRelationType } from '../types/wuzhao';
 
 const MAX_LEN = 50;
 
@@ -60,15 +60,16 @@ function rowScore(rel: XiangZhiRelationType, ji: PiYu['xiangDetail'][number]['ji
   return s;
 }
 
-/**
- * 将五兆盘 + 规则批语压成短句，供模型快速把握局势（非面向最终用户展示）。
- * 约 50 字内：大势、兆、至多两个关键乡（六亲视角）与关系白话。
- */
-export function buildPanSummary(pan: WuZhaoPan, piYu: PiYu): string {
-  const zhao = pan.zhao;
-  const head = `整体${levelPhrase(piYu.daShi.level)}，${zhao}兆为主`;
+type ScoredXiangRow = {
+  xiang: WuXiang;
+  rel: XiangZhiRelationType;
+  ji: PiYu['xiangDetail'][number]['jiXiong'];
+  label: string;
+  score: number;
+};
 
-  const rows = piYu.xiangDetail.map((d) => {
+function scoredXiangRows(pan: WuZhaoPan, piYu: PiYu): ScoredXiangRow[] {
+  return piYu.xiangDetail.map((d) => {
     const liu = pan.xiangData?.find((x) => x.xiang === d.xiang)?.liuQin;
     const label = liu ? liuQinLabel(liu) : `${d.xiang}位`;
     return {
@@ -79,9 +80,19 @@ export function buildPanSummary(pan: WuZhaoPan, piYu: PiYu): string {
       score: rowScore(d.relation, d.jiXiong)
     };
   });
+}
 
+/**
+ * 将五兆盘 + 规则批语压成短句，供模型快速把握局势（非面向最终用户展示）。
+ * 约 50 字内：大势、兆、至多两个关键乡（六亲视角）与关系白话。
+ */
+export function buildPanSummary(pan: WuZhaoPan, piYu: PiYu): string {
+  const zhao = pan.zhao;
+  const head = `整体${levelPhrase(piYu.daShi.level)}，${zhao}兆为主`;
+
+  const rows = scoredXiangRows(pan, piYu);
   const sorted = [...rows].sort((a, b) => b.score - a.score);
-  const picked: typeof sorted = [];
+  const picked: ScoredXiangRow[] = [];
   const seen = new Set<string>();
   for (const r of sorted) {
     if (r.score === 0) continue;

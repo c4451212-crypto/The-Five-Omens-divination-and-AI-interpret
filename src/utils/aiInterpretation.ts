@@ -263,7 +263,7 @@ export function generateXiangAIInterpretation(args: {
 export function generatePanInterpretationLayman(pan: WuZhaoPan, piYu: PiYu): string {
   const focus = extractFocus(pan);
   return joinLines([
-    `整体来看，盘面规则给出的倾向是「${piYu.daShi.level}」：${piYu.daShi.text}`,
+    `整体来看：${piYu.daShi.text}`,
     focus.length ? `可以多琢磨这几点：${focus.join('；')}。` : null,
     `暂未接通在线解读，以上是据盘面整理的白话提要；细断仍以本页「大势」与各乡「原批」为准。`
   ]);

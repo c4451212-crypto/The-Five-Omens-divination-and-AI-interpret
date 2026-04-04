@@ -5,7 +5,7 @@ import { PanInfoCard } from '../components/PanInfoCard';
 import { XiangDetail } from '../components/XiangDetail';
 import { WuZhaoPan } from '../components/WuZhaoPan';
 import { useWuZhao } from '../hooks/useWuZhao';
-import type { JiXiong, WuXiang, WuZhaoPan as WuZhaoPanType } from '../types/wuzhao';
+import type { WuXiang, WuZhaoPan as WuZhaoPanType } from '../types/wuzhao';
 import { AI_INTERPRETATION_FALLBACK, aiInterpretation } from '../api/aiInterpretation';
 import { buildPanSummary } from '../utils/buildPanSummary';
 import { extractFocus } from '../utils/extractFocus';
@@ -33,17 +33,6 @@ function formatTimestamp(ts: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(
     d.getMinutes()
   )}`;
-}
-
-function jixiongBadgeClass(level: JiXiong): string {
-  switch (level) {
-    case '吉':
-      return 'bg-green-100 text-green-800';
-    case '凶':
-      return 'bg-red-100 text-red-800';
-    case '平':
-      return 'bg-gray-100 text-gray-800';
-  }
 }
 
 function getXiangTitle(x: WuXiang): string {
@@ -309,19 +298,7 @@ export default function Result() {
 
                     <div className="max-h-[min(70vh,560px)] space-y-4 overflow-auto p-4">
                       <div className="rounded-2xl border border-stone-200 bg-[#F5F0E8] p-4 shadow-sm">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-medium text-stone-600">大势：</span>
-                            <span
-                              className={[
-                                'inline-flex items-center rounded-lg px-3 py-1 text-sm font-semibold',
-                                daShi ? jixiongBadgeClass(daShi.level) : 'bg-gray-100 text-gray-800'
-                              ].join(' ')}
-                            >
-                              {daShi?.level ?? '平'}
-                            </span>
-                          </div>
-                        </div>
+                        <div className="text-sm font-medium text-stone-600">大势</div>
                         <div className="mt-3 text-base font-semibold text-stone-900">{daShi?.text ?? ''}</div>
                       </div>
 

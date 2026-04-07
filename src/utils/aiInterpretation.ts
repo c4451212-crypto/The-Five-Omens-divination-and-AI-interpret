@@ -265,7 +265,7 @@ export function generatePanInterpretationLayman(pan: WuZhaoPan, piYu: PiYu): str
   return joinLines([
     `整体来看：${piYu.daShi.text}`,
     focus.length ? `可以多琢磨这几点：${focus.join('；')}。` : null,
-    `暂未接通在线解读，以上是据盘面整理的白话提要；细断仍以本页「大势」与各乡「原批」为准。`
+    `暂未接通在线解读，以上是据盘面整理的白话提要；细断仍以本页「大势」与各乡「原批」为准。请在 Vercel 项目 Settings → Environment Variables 配置 DEEPSEEK_API_KEY（生产），或本地 .env 配置 VITE_DEEPSEEK_API_KEY（开发）。`
   ]);
 }
 
